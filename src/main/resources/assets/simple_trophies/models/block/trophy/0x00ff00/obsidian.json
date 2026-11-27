@@ -1,0 +1,7 @@
+{
+  "parent": "simple_trophies:block/trophy/0x00ff00/gold",
+  "textures": {
+    "particle": "simple_trophies:block/trophy/0x00ff00/trophy_obsidian",
+    "texture": "simple_trophies:block/trophy/0x00ff00/trophy_obsidian"
+  }
+}

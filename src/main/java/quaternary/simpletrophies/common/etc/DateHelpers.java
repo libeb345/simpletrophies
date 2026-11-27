@@ -1,24 +1,27 @@
 package quaternary.simpletrophies.common.etc;
 
-import java.text.SimpleDateFormat;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
-import java.util.Locale;
 
-//In the "date and time" sense. This class won't help you get laid. Sorry.
-public class DateHelpers {
-	public static long now() {
-		return Instant.now().atZone(ZoneId.systemDefault()).toEpochSecond();
-	}
-	
-	private static final DateTimeFormatter doot = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM).withLocale(Locale.US).withZone(ZoneId.systemDefault());
-	
-	public static String epochToString(long time) {
-		if(time == 0) return "?";
-		else {
-			return doot.format(Instant.ofEpochSecond(time));
-		}
-	}
+/**
+ * Dates for trophies, stored as epoch seconds (same unit as the original mod).
+ * Formatting follows the player's locale, which for this pack is usually zh_CN.
+ */
+public final class DateHelpers {
+
+    private static final DateTimeFormatter FORMAT =
+            DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM).withZone(ZoneId.systemDefault());
+
+    private DateHelpers() {
+    }
+
+    public static long now() {
+        return Instant.now().atZone(ZoneId.systemDefault()).toEpochSecond();
+    }
+
+    public static String epochToString(long time) {
+        return time == 0L ? "?" : FORMAT.format(Instant.ofEpochSecond(time));
+    }
 }

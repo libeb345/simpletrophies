@@ -1,0 +1,11 @@
+{
+  "itemGroup.simple_trophies.trophies": "简单奖杯",
+  "block.simple_trophies.trophy": "奖杯",
+  "simple_trophies.misc.tooltip.displaying": "正在展示：%s",
+  "simple_trophies.misc.copied": "指令已复制到剪贴板：%s",
+  "simple_trophies.misc.modelName": "模型：\"%s\"",
+  "simple_trophies.misc.modelBy": "奖杯模型设计：%s",
+  "simple_trophies.misc.earnedAt": "获得于 %s",
+  "simple_trophies.misc.given": "已发放 %s 个奖杯",
+  "simple_trophies.misc.badColor": "颜色要写成 #RRGGBB"
+}

@@ -1,0 +1,14 @@
+pluginManagement {
+    repositories {
+        // NeoForged 官方 maven 在国内不可达，先走南大镜像（它整站镜像了 maven.neoforged.net）
+        maven { url = 'https://mirror.nju.edu.cn/bmclapi/' }
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
+rootProject.name = 'simpletrophies'

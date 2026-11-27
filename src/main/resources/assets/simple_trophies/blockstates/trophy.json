@@ -1,13 +1,19 @@
 {
-	"variants": {
-		"trophy_variant=classic": {
-			"model": "simple_trophies:trophy/quat/classic"
-		},
-		"trophy_variant=neon": {
-			"model": "simple_trophies:trophy/0x00ff00/neon"
-		},
-		"trophy_variant=gold": {
-			"model": "simple_trophies:trophy/0x00ff00/gold"
-		}
-	}
+  "variants": {
+    "trophy_variant=classic": {
+      "model": "simple_trophies:block/trophy/quat/classic"
+    },
+    "trophy_variant=neon": {
+      "model": "simple_trophies:block/trophy/0x00ff00/neon"
+    },
+    "trophy_variant=gold": {
+      "model": "simple_trophies:block/trophy/0x00ff00/gold"
+    },
+    "trophy_variant=silver": {
+      "model": "simple_trophies:block/trophy/0x00ff00/silver"
+    },
+    "trophy_variant=obsidian": {
+      "model": "simple_trophies:block/trophy/0x00ff00/obsidian"
+    }
+  }
 }

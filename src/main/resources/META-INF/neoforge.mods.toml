@@ -1,0 +1,29 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="MPL-2.0"
+issueTrackerURL="https://github.com/quat1024/simpletrophies/issues"
+
+[[mods]]
+modId="simple_trophies"
+version="1.2.3"
+displayName="Simple Trophies"
+authors="quaternary"
+credits="Neon and gold pedestal models by 0x00FF00"
+description='''
+Trophies that display a rotating item, with a custom name, colour and base.
+1.21.1 NeoForge port of quaternary's Simple Trophies (MPL-2.0).
+'''
+
+[[dependencies.simple_trophies]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.0,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.simple_trophies]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.22)"
+ordering="NONE"
+side="BOTH"

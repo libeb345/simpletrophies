@@ -1,7 +1,6 @@
 {
-	"pack": {
-		"description": "AAAAAAAAA",
-		"pack_format": 3,
-		"_comment": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
-	}
+  "pack": {
+    "description": "Simple Trophies (1.21.1 port)",
+    "pack_format": 34
+  }
 }

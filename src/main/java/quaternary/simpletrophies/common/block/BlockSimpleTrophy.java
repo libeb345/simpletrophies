@@ -1,197 +1,131 @@
 package quaternary.simpletrophies.common.block;
 
-import net.minecraft.block.Block;
-import net.minecraft.block.material.MapColor;
-import net.minecraft.block.material.Material;
-import net.minecraft.block.properties.PropertyEnum;
-import net.minecraft.block.state.BlockFaceShape;
-import net.minecraft.block.state.BlockStateContainer;
-import net.minecraft.block.state.IBlockState;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.item.ItemDye;
-import net.minecraft.item.ItemStack;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.BlockRenderLayer;
-import net.minecraft.util.EnumBlockRenderType;
-import net.minecraft.util.EnumFacing;
-import net.minecraft.util.EnumHand;
-import net.minecraft.util.NonNullList;
-import net.minecraft.util.math.AxisAlignedBB;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.RayTraceResult;
-import net.minecraft.world.IBlockAccess;
-import net.minecraft.world.World;
-import net.minecraftforge.fml.relauncher.Side;
-import net.minecraftforge.fml.relauncher.SideOnly;
-import quaternary.simpletrophies.common.etc.EnumTrophyVariant;
+import com.mojang.serialization.MapCodec;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.DyeItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import quaternary.simpletrophies.SimpleTrophies;
+import quaternary.simpletrophies.common.etc.TrophyData;
 import quaternary.simpletrophies.common.etc.TrophyHelpers;
+import quaternary.simpletrophies.common.etc.TrophyVariant;
 import quaternary.simpletrophies.common.tile.TileSimpleTrophy;
 
-import javax.annotation.Nullable;
+import java.util.List;
 
-public class BlockSimpleTrophy extends Block {
-	//basically a bunch of stuff uses these keys so might as well slap them here
-	public static final String KEY_NAME = "TrophyName";
-	public static final String KEY_ITEM = "TrophyItem";
-	public static final String KEY_COLOR_RED = "TrophyColorRed";
-	public static final String KEY_COLOR_GREEN = "TrophyColorGreen";
-	public static final String KEY_COLOR_BLUE = "TrophyColorBlue";
-	public static final String KEY_VARIANT = "TrophyVariant";
-	public static final String KEY_EARNED_AT = "TrophyEarnedAt";
-	public static final String KEY_SHOWS_TOOLTIP = "TrophyShowsTooltip";
-	
-	public static final PropertyEnum<EnumTrophyVariant> PROP_VARIANT = PropertyEnum.create("trophy_variant", EnumTrophyVariant.class);
-	
-	public BlockSimpleTrophy() {
-		super(Material.ROCK, MapColor.GOLD);
-		setHardness(2f);
-		setResistance(1f);
-		
-		setDefaultState(getDefaultState().withProperty(PROP_VARIANT, EnumTrophyVariant.CLASSIC));
-	}
-	
-	private static final AxisAlignedBB AABB = new AxisAlignedBB(0, 0, 0, 1, 6/16d, 1);
-	
-	@Override
-	public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess source, BlockPos pos) {
-		return AABB;
-	}
-	
-	@Override
-	public boolean hasTileEntity(IBlockState state) {
-		return true;
-	}
-	
-	@Nullable
-	@Override
-	public TileEntity createTileEntity(World world, IBlockState state) {
-		return new TileSimpleTrophy();
-	}
-	
-	@Override
-	public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player, EnumHand hand, EnumFacing facing, float hitX, float hitY, float hitZ) {
-		if(!player.isCreative()) return false;
-		
-		TileEntity tile = world.getTileEntity(pos);
-		if(tile instanceof TileSimpleTrophy) {
-			TileSimpleTrophy trophy = (TileSimpleTrophy) tile;			
-			int averageColor = getAverageDyeColorHeldByPlayer(player);
-			if(averageColor == -1) {
-				trophy.displayedStack = player.getHeldItem(hand).copy();
-			} else {
-				trophy.displayedColorRed = (averageColor & 0xFF0000) >> 16;
-				trophy.displayedColorGreen = (averageColor & 0x00FF00) >> 8;
-				trophy.displayedColorBlue = averageColor & 0x0000FF;
-			}
-			
-			IBlockState hahaYes = world.getBlockState(pos);
-			world.notifyBlockUpdate(pos, hahaYes, hahaYes, 2);
-			trophy.markDirty();
-			return true;
-		}
-		
-		return false;
-	}
-	
-	private static int getAverageDyeColorHeldByPlayer(EntityPlayer player) {
-		int color = -1;
-		ItemStack main = player.getHeldItem(EnumHand.MAIN_HAND);
-		if(main.getItem() instanceof ItemDye && MathHelper.clamp(main.getMetadata(), 0, 15) == main.getMetadata()) {
-			color = ItemDye.DYE_COLORS[main.getMetadata()];
-		}
-		
-		ItemStack off = player.getHeldItem(EnumHand.OFF_HAND);
-		if(off.getItem() instanceof ItemDye && MathHelper.clamp(off.getMetadata(), 0, 15) == off.getMetadata()) {
-			int color2 = ItemDye.DYE_COLORS[off.getMetadata()];
-			int red = (((color & 0xFF0000) >> 16) + ((color2 & 0xFF0000) >> 16)) / 2;
-			int green = (((color & 0x00FF00) >> 8) + ((color2 & 0x00FF00) >> 8)) / 2;
-			int blue = ((color & 0x0000FF) + (color2 & 0x0000FF)) / 2;
-			color = (red << 16) | (green << 8) | blue;
-		}
-		
-		return color;
-	}
-	
-	@Override
-	public void breakBlock(World world, BlockPos pos, IBlockState state) {
-		TileEntity tile = world.getTileEntity(pos);
-		if(tile instanceof TileSimpleTrophy) {
-			spawnAsEntity(world, pos, TrophyHelpers.createItemStackFromTile((TileSimpleTrophy) tile));
-		}
-		
-		super.breakBlock(world, pos, state);
-	}
-	
-	@Override
-	public boolean isFullBlock(IBlockState state) {
-		return false;
-	}
-	
-	@Override
-	public boolean isFullCube(IBlockState state) {
-		return false;
-	}
-	
-	@Override
-	public boolean isOpaqueCube(IBlockState state) {
-		return false;
-	}
-	
-	@SideOnly(Side.CLIENT)
-	@Override
-	public boolean isTranslucent(IBlockState state) {
-		return true;
-	}
-	
-	@Override
-	public int getLightOpacity(IBlockState state) {
-		return 0;
-	}
-	
-	@Override
-	protected BlockStateContainer createBlockState() {
-		return new BlockStateContainer(this, PROP_VARIANT);
-	}
-	
-	//Required to override this even though I don't use meta since the default implementation throws.
-	@Override
-	public int getMetaFromState(IBlockState state) {
-		return 0;
-	}
-	
-	@Override
-	public IBlockState getActualState(IBlockState state, IBlockAccess world, BlockPos pos) {
-		TileEntity tile = world.getTileEntity(pos);
-		if(tile instanceof TileSimpleTrophy) {
-			return state.withProperty(PROP_VARIANT, ((TileSimpleTrophy)tile).displayedVariant);
-		} else return state;
-	}
-	
-	@SideOnly(Side.CLIENT)
-	@Override
-	public BlockRenderLayer getRenderLayer() {
-		return BlockRenderLayer.CUTOUT_MIPPED;
-	}
-	
-	@Override
-	public BlockFaceShape getBlockFaceShape(IBlockAccess world, IBlockState state, BlockPos pos, EnumFacing face) {
-		return face == EnumFacing.DOWN ? BlockFaceShape.SOLID : BlockFaceShape.UNDEFINED;
-	}
-	
-	@Override
-	public ItemStack getPickBlock(IBlockState state, RayTraceResult target, World world, BlockPos pos, EntityPlayer player) {
-		TileEntity tile = world.getTileEntity(pos);
-		return TrophyHelpers.createItemStackFromTile(tile instanceof TileSimpleTrophy ? ((TileSimpleTrophy)tile) : null);
-	}
-	
-	@Override
-	public void getDrops(NonNullList<ItemStack> drops, IBlockAccess world, BlockPos pos, IBlockState state, int fortune) {
-		//No-op since breakBlock handles this.
-	}
-	
-	@Override
-	public void dropBlockAsItemWithChance(World worldIn, BlockPos pos, IBlockState state, float chance, int fortune) {
-		//No-op since breakBlock handles this too.
-	}
+/**
+ * The trophy pedestal. The base is rendered by the ordinary block-model pipeline
+ * (so a room full of trophies costs what a room full of stone does); its trim
+ * colour comes from the registered block colour hook, and the block entity marks
+ * its section dirty whenever that colour changes.
+ */
+public class BlockSimpleTrophy extends Block implements EntityBlock {
+
+    public static final EnumProperty<TrophyVariant> VARIANT =
+            EnumProperty.create("trophy_variant", TrophyVariant.class);
+
+    private static final VoxelShape SHAPE = Block.box(0.0D, 0.0D, 0.0D, 16.0D, 6.0D, 16.0D);
+
+    public BlockSimpleTrophy(BlockBehaviour.Properties properties) {
+        super(properties);
+        registerDefaultState(stateDefinition.any().setValue(VARIANT, TrophyVariant.CLASSIC));
+    }
+
+    @Override
+    protected MapCodec<? extends Block> codec() {
+        return simpleCodec(BlockSimpleTrophy::new);
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(VARIANT);
+    }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return SHAPE;
+    }
+
+    @Override
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new TileSimpleTrophy(pos, state);
+    }
+
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        TrophyData data = TrophyHelpers.data(context.getItemInHand());
+        return defaultBlockState().setValue(VARIANT, data.variant());
+    }
+
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        if (level.getBlockEntity(pos) instanceof TileSimpleTrophy trophy) {
+            trophy.applyFrom(stack);
+        }
+    }
+
+    /**
+     * Creative-only, exactly like the original mod: a dye recolours the inner ring,
+     * any other held item becomes the piece displayed on the pedestal.
+     */
+    @Override
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+            Player player, InteractionHand hand, BlockHitResult hit) {
+        if (!(level.getBlockEntity(pos) instanceof TileSimpleTrophy trophy)) {
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+        if (!player.isCreative()) {
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+        if (level.isClientSide) {
+            return ItemInteractionResult.SUCCESS;
+        }
+        TrophyData data = trophy.data();
+        if (stack.getItem() instanceof DyeItem dyeItem) {
+            DyeColor dyeColor = dyeItem.getDyeColor();
+            trophy.setData(data.withColor(dyeColor.getTextureDiffuseColor()));
+        } else if (!stack.isEmpty()) {
+            trophy.setData(data.withDisplay(stack));
+        } else {
+            trophy.setData(data);
+        }
+        return ItemInteractionResult.SUCCESS;
+    }
+
+    @Override
+    protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
+        if (params.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof TileSimpleTrophy trophy) {
+            return List.of(trophy.toItem());
+        }
+        return List.of(new ItemStack(SimpleTrophies.TROPHY_ITEM.get()));
+    }
+
+    @Override
+    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
+        if (level.getBlockEntity(pos) instanceof TileSimpleTrophy trophy) {
+            return trophy.toItem();
+        }
+        return new ItemStack(SimpleTrophies.TROPHY_ITEM.get());
+    }
 }

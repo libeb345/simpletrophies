@@ -1,54 +1,55 @@
-buildscript {
-    repositories {
-        jcenter()
-        maven { url = "http://files.minecraftforge.net/maven" }
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+
+version = mod_version
+group = mod_group_id
+
+base {
+    archivesName = mod_id
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+repositories {
+    // maven.neoforged.net is unreachable from mainland China; the Nanjing University
+    // mirror carries the whole NeoForged maven (neoforge, neoform, mergetool, ...).
+    maven {
+        url = 'https://mirror.nju.edu.cn/bmclapi/'
+        content {
+            includeGroupByRegex 'net\\.neoforged(\\..*)?'
+        }
     }
-    dependencies {
-        classpath 'net.minecraftforge.gradle:ForgeGradle:2.3-SNAPSHOT'
+    mavenCentral()
+}
+
+neoForge {
+    version = project.neo_version
+
+    runs {
+        client {
+            client()
+        }
+        server {
+            server()
+            programArgument '--nogui'
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+        }
     }
 }
-apply plugin: 'net.minecraftforge.gradle.forge'
-//Only edit below this line, the above code adds and enables the necessary things for Forge to be setup.
 
-
-version = "1.2.2"
-group = "quaternary.simpletrophies" // http://maven.apache.org/guides/mini/guide-naming-conventions.html
-archivesBaseName = "simpletrophies"
-
-sourceCompatibility = targetCompatibility = '1.8' // Need this here so eclipse task generates correctly.
-compileJava {
-    sourceCompatibility = targetCompatibility = '1.8'
-}
-
-minecraft {
-    version = "1.12.2-14.23.4.2705"
-    runDir = "run"
-    
-    mappings = "stable_39"
-    makeObfSourceJar = false
-    
-    replace "GRADLE:VERSION", project.version
-}
-
-dependencies {
-
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
 }
 
 processResources {
-    // this will ensure that this task is redone when the versions change.
-    inputs.property "version", project.version
-    inputs.property "mcversion", project.minecraft.version
-
-    // replace stuff in mcmod.info, nothing else
-    from(sourceSets.main.resources.srcDirs) {
-        include 'mcmod.info'
-
-        // replace version and mcversion
-        expand 'version':project.version, 'mcversion':project.minecraft.version
-    }
-
-    // copy everything else except the mcmod.info
-    from(sourceSets.main.resources.srcDirs) {
-        exclude 'mcmod.info'
-    }
+    // The mods.toml is hand written (no ${...} templating), so Gradle and the
+    // offline javac build produce the same jar.
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }

@@ -1,98 +1,102 @@
 package quaternary.simpletrophies.common.tile;
 
-import net.minecraft.block.state.IBlockState;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.network.NetworkManager;
-import net.minecraft.network.play.server.SPacketUpdateTileEntity;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.math.AxisAlignedBB;
-import net.minecraft.util.text.ITextComponent;
-import net.minecraft.util.text.TextComponentString;
-import net.minecraft.util.text.translation.I18n;
-import net.minecraftforge.fml.relauncher.Side;
-import net.minecraftforge.fml.relauncher.SideOnly;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import quaternary.simpletrophies.SimpleTrophies;
 import quaternary.simpletrophies.common.block.BlockSimpleTrophy;
-import quaternary.simpletrophies.common.etc.EnumTrophyVariant;
+import quaternary.simpletrophies.common.etc.TrophyData;
+import quaternary.simpletrophies.common.etc.TrophyHelpers;
+import quaternary.simpletrophies.common.etc.TrophyVariant;
 
-import javax.annotation.Nullable;
+/**
+ * Stores the trophy payload and keeps the block state's base style in sync.
+ * Mirrors the 1.12.2 tile entity, minus the loose NBT keys: the payload lives in
+ * one data component and is written out field by field.
+ */
+public class TileSimpleTrophy extends BlockEntity {
 
-public class TileSimpleTrophy extends TileEntity {
-	public ItemStack displayedStack = ItemStack.EMPTY;
-	public String displayedName = "";
-	public int displayedColorRed = 255;
-	public int displayedColorGreen = 255;
-	public int displayedColorBlue = 255;
-	public EnumTrophyVariant displayedVariant = EnumTrophyVariant.CLASSIC;
-	public long earnedTime = 0;
-	public boolean showsTooltip = true;
-	
-	public String getLocalizedName() {
-		return I18n.translateToLocal(displayedName);
-	}
-	
-	@Nullable
-	@Override
-	public SPacketUpdateTileEntity getUpdatePacket() {
-		return new SPacketUpdateTileEntity(pos, 6969, getUpdateTag());
-	}
-	
-	@Override
-	public NBTTagCompound getUpdateTag() {
-		return writeToNBT(new NBTTagCompound());
-	}
-	
-	@Override
-	public void handleUpdateTag(NBTTagCompound nbt) {
-		readFromNBTInternal(nbt);
-		IBlockState hahaYes = world.getBlockState(pos);
-		world.notifyBlockUpdate(pos, hahaYes, hahaYes, 3);
-	}
-	
-	@Override
-	public void onDataPacket(NetworkManager net, SPacketUpdateTileEntity pkt) {
-		handleUpdateTag(pkt.getNbtCompound());
-	}
-	
-	@Override
-	public NBTTagCompound writeToNBT(NBTTagCompound nbt) {
-		writeToNBTInternal(nbt);
-		return super.writeToNBT(nbt);
-	}
-	
-	@Override
-	public void readFromNBT(NBTTagCompound nbt) {
-		super.readFromNBT(nbt);
-		readFromNBTInternal(nbt);
-	}
-	
-	public NBTTagCompound writeToNBTInternal(NBTTagCompound nbt) {
-		nbt.setTag(BlockSimpleTrophy.KEY_ITEM, displayedStack.serializeNBT());
-		nbt.setString(BlockSimpleTrophy.KEY_NAME, displayedName);
-		nbt.setInteger(BlockSimpleTrophy.KEY_COLOR_RED, displayedColorRed);
-		nbt.setInteger(BlockSimpleTrophy.KEY_COLOR_GREEN, displayedColorGreen);
-		nbt.setInteger(BlockSimpleTrophy.KEY_COLOR_BLUE, displayedColorBlue);
-		nbt.setString(BlockSimpleTrophy.KEY_VARIANT, displayedVariant.getName());
-		nbt.setLong(BlockSimpleTrophy.KEY_EARNED_AT, earnedTime);
-		nbt.setBoolean(BlockSimpleTrophy.KEY_SHOWS_TOOLTIP, showsTooltip);
-		
-		return nbt;
-	}
-	
-	public void readFromNBTInternal(NBTTagCompound nbt) {
-		displayedStack = new ItemStack(nbt.getCompoundTag(BlockSimpleTrophy.KEY_ITEM));
-		displayedName = nbt.getString(BlockSimpleTrophy.KEY_NAME);
-		displayedColorRed = nbt.getInteger(BlockSimpleTrophy.KEY_COLOR_RED);
-		displayedColorGreen = nbt.getInteger(BlockSimpleTrophy.KEY_COLOR_GREEN);
-		displayedColorBlue = nbt.getInteger(BlockSimpleTrophy.KEY_COLOR_BLUE);
-		displayedVariant = EnumTrophyVariant.fromString(nbt.getString(BlockSimpleTrophy.KEY_VARIANT));
-		earnedTime = nbt.getLong(BlockSimpleTrophy.KEY_EARNED_AT);
-		showsTooltip = nbt.getBoolean(BlockSimpleTrophy.KEY_SHOWS_TOOLTIP);
-	}
-	
-	@SideOnly(Side.CLIENT)
-	@Override
-	public AxisAlignedBB getRenderBoundingBox() {
-		return new AxisAlignedBB(pos).expand(0, 0.5, 0);
-	}
+    private TrophyData data = TrophyData.BLANK;
+
+    public TileSimpleTrophy(BlockPos pos, BlockState state) {
+        super(SimpleTrophies.TROPHY_TILE.get(), pos, state);
+    }
+
+    public TrophyData data() {
+        return data;
+    }
+
+    public void setData(TrophyData newData) {
+        data = newData;
+        Level level = getLevel();
+        if (level == null) {
+            return;
+        }
+        setChanged();
+        if (level.isClientSide) {
+            // The base is baked into the chunk mesh with its trim colour; a dye or a
+            // payload swap has to rebuild that section or the tint goes stale.
+            level.setBlocksDirty(worldPosition, getBlockState(), getBlockState());
+            return;
+        }
+        BlockState state = getBlockState();
+        if (state.hasProperty(BlockSimpleTrophy.VARIANT)
+                && state.getValue(BlockSimpleTrophy.VARIANT) != newData.variant()) {
+            level.setBlock(worldPosition, state.setValue(BlockSimpleTrophy.VARIANT, newData.variant()),
+                    Block.UPDATE_ALL);
+        }
+        level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL);
+    }
+
+    public void applyFrom(ItemStack stack) {
+        setData(TrophyHelpers.data(stack));
+    }
+
+    public ItemStack toItem() {
+        return data.createStack();
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        tag.putString("TrophyName", data.name());
+        tag.put("TrophyItem", data.display().saveOptional(registries));
+        tag.putInt("TrophyColor", data.color());
+        tag.putString("TrophyVariant", data.variant().getSerializedName());
+        tag.putLong("TrophyEarnedAt", data.earnedAt());
+        tag.putBoolean("TrophyShowsTooltip", data.showsTooltip());
+    }
+
+    @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        data = new TrophyData(
+                tag.getString("TrophyName"),
+                ItemStack.parseOptional(registries, tag.getCompound("TrophyItem")),
+                tag.contains("TrophyColor") ? tag.getInt("TrophyColor") : 0xFFFFFF,
+                TrophyVariant.fromString(tag.getString("TrophyVariant")),
+                tag.getLong("TrophyEarnedAt"),
+                !tag.contains("TrophyShowsTooltip") || tag.getBoolean("TrophyShowsTooltip"));
+        if (level != null && level.isClientSide) {
+            level.setBlocksDirty(worldPosition, getBlockState(), getBlockState());
+        }
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        return saveWithoutMetadata(registries);
+    }
+
+    @Override
+    public Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
 }
