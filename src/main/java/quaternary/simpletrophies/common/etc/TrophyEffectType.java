@@ -116,7 +116,7 @@ public record TrophyEffectType(List<ParticleLayer> particles, List<GlowLayer> gl
                                 float speed, float size, String color, int interval) {
 
         public static final Codec<ParticleLayer> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                ResourceLocation.CODEC.optionalFieldOf("particle", ResourceLocation.withDefaultNamespace("end_rod"))
+                ResourceLocation.CODEC.optionalFieldOf("particle", new ResourceLocation("minecraft", "end_rod"))
                         .forGetter(ParticleLayer::particle),
                 Shape.CODEC.optionalFieldOf("shape", Shape.SPIRAL).forGetter(ParticleLayer::shape),
                 Codec.intRange(1, 32).optionalFieldOf("count", 3).forGetter(ParticleLayer::count),

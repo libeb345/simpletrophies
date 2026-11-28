@@ -1,6 +1,6 @@
 package quaternary.simpletrophies;
 
-import net.neoforged.neoforge.common.ModConfigSpec;
+import net.minecraftforge.common.ForgeConfigSpec;
 
 /**
  * Client-side switches kept from the original mod. Values are read through the
@@ -9,20 +9,20 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  */
 public final class SimpleTrophiesConfig {
 
-    public static final ModConfigSpec SPEC;
+    public static final ForgeConfigSpec SPEC;
 
-    private static final ModConfigSpec.BooleanValue SHOW_EARNED_AT;
-    private static final ModConfigSpec.BooleanValue TOOLTIP_CREDITS;
-    private static final ModConfigSpec.BooleanValue NO_TOOLTIP;
-    private static final ModConfigSpec.BooleanValue SKIP_BLOCK_ITEMS;
-    private static final ModConfigSpec.BooleanValue SKIP_ITEM_ITEMS;
-    private static final ModConfigSpec.BooleanValue SKIP_ITEM_BASES;
-    private static final ModConfigSpec.BooleanValue SKIP_EFFECT_PARTICLES;
-    private static final ModConfigSpec.BooleanValue SKIP_GEOMETRY_FX;
-    private static final ModConfigSpec.IntValue EFFECT_RANGE;
+    private static final ForgeConfigSpec.BooleanValue SHOW_EARNED_AT;
+    private static final ForgeConfigSpec.BooleanValue TOOLTIP_CREDITS;
+    private static final ForgeConfigSpec.BooleanValue NO_TOOLTIP;
+    private static final ForgeConfigSpec.BooleanValue SKIP_BLOCK_ITEMS;
+    private static final ForgeConfigSpec.BooleanValue SKIP_ITEM_ITEMS;
+    private static final ForgeConfigSpec.BooleanValue SKIP_ITEM_BASES;
+    private static final ForgeConfigSpec.BooleanValue SKIP_EFFECT_PARTICLES;
+    private static final ForgeConfigSpec.BooleanValue SKIP_GEOMETRY_FX;
+    private static final ForgeConfigSpec.IntValue EFFECT_RANGE;
 
     static {
-        ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
+        ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
         builder.push("client");
         SHOW_EARNED_AT = builder
                 .comment("Show the date and time a trophy was earned on its tooltip and on hover.")
@@ -62,7 +62,7 @@ public final class SimpleTrophiesConfig {
     private SimpleTrophiesConfig() {
     }
 
-    private static boolean read(ModConfigSpec.BooleanValue value, boolean fallback) {
+    private static boolean read(ForgeConfigSpec.BooleanValue value, boolean fallback) {
         try {
             return value.get();
         } catch (IllegalStateException notLoaded) {

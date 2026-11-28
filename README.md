@@ -82,3 +82,100 @@ It's just a plain ol block model, so feel free to remodel it however you'd like.
 > file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 Tl;dr Do whatever you want, use it, share it, update it, repost it, make money off of it, etc etc etc. All I care about is that you keep it free software.
+## 1.20.1 Forge port
+
+This branch is the same mod ported to Minecraft 1.20.1 / Forge 47 (`1.20.1-47.4.16`).
+Block models, textures and translations are the original assets by quaternary and
+0x00FF00, unchanged. Licensed MPL-2.0 — see `LICENSE.md`.
+
+### What is different from the 1.21.1 NeoForge branch
+
+The feature set is the same; what had to change is everything that 1.20.1 does not have:
+
+- **Trophy payload is NBT, not a data component.** One `Trophy` compound tag on the
+  item stack and on the block entity holds `TrophyName`, `TrophyDescription`,
+  `TrophyEffects`, `TrophyItem`, `TrophyColor`, `TrophyVariant`, `TrophyEarnedAt` and
+  `TrophyShowsTooltip` — the key names the 1.12.2 mod already used, so hand written
+  trophies keep working.
+- **Config is `ForgeConfigSpec`** instead of `ModConfigSpec`; same file,
+  `config/simple_trophies-client.toml`.
+- **Block interaction is `Block#use`.** 1.20.1 predates `useItemOn` and
+  `ItemInteractionResult`, so a dye or an item in hand is read from the interaction hand.
+- **The in-inventory renderer is handed over through `Item#initializeClient` and
+  `IClientItemExtensions`**, because there is no `RegisterClientExtensionsEvent` yet.
+- **The glow builds its own render type.** 1.20.1 has no `RenderType.dragonRays()`, so
+  `FxGeometry` assembles an additive position-colour type (`simple_trophies_additive`)
+  with the vanilla `position_color` shader, additive blending and no depth write.
+  `RenderType#create` is private, so `META-INF/accesstransformer.cfg` opens it and the
+  jar manifest declares that file as `FMLAT`.
+- **Two 1.20.1 API names**: `ParticleTypes.WHITE_SMOKE` does not exist yet (silver
+  sparkles use `WHITE_ASH`), and a dye's RGB comes from `DyeColor#getFireworkColor()`.
+- **`META-INF/mods.toml`** with `forge` `[47,)` and `minecraft` `[1.20.1,1.21)`
+  dependencies, and a `pack.mcmeta` at pack format 15.
+
+### Building
+
+Requires a JDK 17 (Gradle 8.1.1, which is pinned in the wrapper, only runs on 17 —
+ForgeGradle 6 breaks on Gradle 8.9 and newer).
+
+```bash
+./gradlew build     # jar lands in build/libs/simple_trophies-1.2.4.jar
+./gradlew runClient # dev client
+./gradlew runServer # dev server (run/server)
+```
+
+`gradle.properties` points Gradle at a local JDK 17 installation and forbids the
+automatic toolchain download; change `org.gradle.java.home` and
+`org.gradle.java.installations.paths` to your own JDK 17 on another machine, or drop
+both lines and let Gradle find one.
+
+### Verifying it on this machine
+
+Checked against the real thing rather than by inspection:
+
+- `./gradlew build` produces `simple_trophies-1.2.4.jar` with `META-INF/mods.toml` and
+  the access transformer manifest entry.
+- A Forge 47.4.16 dedicated server loads the mod (`Simple Trophies 1.2.4 loaded`),
+  parses `simple_trophies:rune` and the four tier presets from the data packs, and
+  reaches `Done (…)!` with no crash report.
+- Over RCON: `/simpletrophies effects` and `/simpletrophies presets` report what
+  parsed, `setblock … simple_trophies:trophy[trophy_variant=gold,lit=true]` places the
+  block, `data merge block` is read back field by field (including the effect DSL
+  round trip), and breaking the block drops the trophy item with its full `Trophy` tag.
+- The dev client starts, loads a world and joins it with no model or render errors.
+- The hover label is not world-space text. Drawing a string from a block entity
+  renderer or a level render stage never reached the screen in 1.20.1 — measured by
+  capturing the same frame with and without the label and diffing the pixels: 17
+  changed pixels out of 410k, all of them clouds, and a hardcoded giant magenta test
+  string drawn the same way also produced zero pixels, in both `normal` and `see`
+  modes. So the label projects the trophy's anchor to screen coordinates and draws
+  with the GUI text path, which is the one every other string on screen already uses.
+
+Not verified: the in-world look of the glow geometry, the hover label and the
+in-inventory renderer were not looked at on screen — that needs a player in front of
+the game.
+
+### Effects, presets and the hover label
+
+The command, effect DSL, data driven effects, tier presets and the `label` styling are
+identical to the 1.21.1 branch; the documentation for them lives in that branch's
+README section (`git show 1.21.1:README.md` shows it once that branch has the port).
+Short version:
+
+| option | what it does |
+|---|---|
+| `aura` `orbit` `beam` | dust spirals, a fast ring, a column of light and sparks |
+| `halo` `pool` `rune` | additive geometry: rings over the pedestal, a light pool, a data driven example |
+| `glow` `light` | enchantment glint on the displayed item, and block light from the trophy |
+| `label` | styles the hover name plate: colour, gradient, rainbow, wave, glow, shadow, height |
+| `all` | every built-in effect at once |
+| `@tier=bronze\|silver\|gold\|mythic` | base style, trim colour and a bundle of effects |
+
+```
+/simpletrophies give @s minecraft:nether_star obsidian #7B2FBE @halo(r=0.8;s=0.6),pool,beam(h=2.2),light 终焉之星 | 从终焉炉里捞出来的那颗
+/simpletrophies give @s minecraft:enchanted_golden_apple @tier=mythic 终焉之星 | 你能拿到它，说明你已经通关了
+```
+
+Effects a pack adds live in `data/<pack>/trophy_effect/<name>.json` and presets in
+`data/<pack>/trophy_preset/<name>.json`; both are plain resources re-read on
+`/reload`, and `/simpletrophies effects` prints what actually parsed.

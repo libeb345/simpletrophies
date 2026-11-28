@@ -8,7 +8,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.resources.model.BakedModel;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.util.Mth;
@@ -17,9 +16,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 import quaternary.simpletrophies.SimpleTrophiesConfig;
+import quaternary.simpletrophies.common.etc.FxSpec;
 import quaternary.simpletrophies.common.etc.TrophyData;
 import quaternary.simpletrophies.common.etc.TrophyEffect;
-import quaternary.simpletrophies.common.etc.FxSpec;
 import quaternary.simpletrophies.client.TrophyFx;
 import quaternary.simpletrophies.client.fx.LabelFx;
 import quaternary.simpletrophies.client.fx.RevealFx;
@@ -30,10 +29,8 @@ import quaternary.simpletrophies.common.tile.TileSimpleTrophy;
  * Placed trophy: the base itself is drawn by the chunk renderer (see
  * {@code BlockSimpleTrophy}), so this renderer only draws what has to move —
  * the displayed item, bobbing on a 25-tick sine and spinning at 2.5°/tick, and
- * a camera-facing label that fades in while the crosshair is on the trophy.
- * The label sits above the item and is drawn after a full flush of this frame's
- * batches, so batch order never lets anything cover the text; the glyphs are
- * depth-tested so they stay sharp under Modern UI (see {@link LabelFx}).
+ * a camera-facing label that fades in while the crosshair is on the trophy (see
+ * {@link LabelFx}).
  */
 public class RenderTileSimpleTrophy implements BlockEntityRenderer<TileSimpleTrophy> {
 
@@ -69,14 +66,9 @@ public class RenderTileSimpleTrophy implements BlockEntityRenderer<TileSimpleTro
             renderItemOnPedestal(data, trophy.getBlockPos(), time, hovered, pose, buffer,
                     level, light, overlay);
         }
-        // 文字最后画：先把物品和特效几何全部刷掉，标签批次压在最上层，物品就盖不住字了。
-        if (buffer instanceof MultiBufferSource.BufferSource bufferSource) {
-            bufferSource.endBatch();
-        }
-        renderLabel(trophy, data, pose, buffer, time, light);
-
-        if (buffer instanceof MultiBufferSource.BufferSource bufferSource) {
-            bufferSource.endBatch();
+        FxSpec label = data.effect(TrophyEffect.LABEL).orElse(null);
+        if (hovered && !LabelFx.screenMode(label)) {
+            LabelFx.renderWorld(pose, buffer, data, label, trophy.focus());
         }
     }
 
@@ -100,27 +92,11 @@ public class RenderTileSimpleTrophy implements BlockEntityRenderer<TileSimpleTro
         pose.scale(1.6F * breathe * focus, 1.6F * breathe * focus, 1.6F * breathe * focus);
         ItemStack renderStack = stack;
         if (data.hasEffect(TrophyEffect.GLOW)) {
-            renderStack = stack.copy();
-            renderStack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, Boolean.TRUE);
+            renderStack = TrophyFx.glinted(stack);
         }
         minecraft.getItemRenderer().renderStatic(renderStack, ItemDisplayContext.GROUND, light, overlay, pose,
                 buffer, level, 0);
         pose.popPose();
     }
 
-    /**
-     * The hover label fades with {@code focus} (which the block entity ticker
-     * ramps while the crosshair is on the trophy), so it eases in and out instead
-     * of popping. Styling — position, colours, gradient/rainbow/wave/glow/outline —
-     * comes from the {@code label} effect spec when the trophy carries one.
-     */
-    private static void renderLabel(TileSimpleTrophy trophy, TrophyData data, PoseStack pose,
-            MultiBufferSource buffer, float time, int light) {
-        float focus = trophy.focus();
-        if (focus <= 0.01F) {
-            return;
-        }
-        FxSpec spec = data.effect(TrophyEffect.LABEL).orElse(null);
-        LabelFx.renderLabel(pose, buffer, data, spec, time, focus, light);
-    }
 }

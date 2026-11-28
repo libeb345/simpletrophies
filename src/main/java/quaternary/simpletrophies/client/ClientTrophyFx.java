@@ -19,7 +19,15 @@ import quaternary.simpletrophies.common.tile.TileSimpleTrophy;
  */
 public final class ClientTrophyFx {
 
+    /** The trophy the crosshair is on, which is the one that gets a hover label. */
+    private static BlockPos hovered;
+
     private ClientTrophyFx() {
+    }
+
+    /** The trophy the crosshair is on, or null when it is on none. */
+    public static BlockPos hovered() {
+        return hovered;
     }
 
     public static void tick(Level level, BlockPos pos, TileSimpleTrophy trophy) {
@@ -34,6 +42,11 @@ public final class ClientTrophyFx {
             // every trophy — the hover label fades on it too, not just the effects.
             float focus = Mth.clamp(trophy.focus() + (targeted ? 0.25F : -0.2F), 0.0F, 1.0F);
             trophy.setFocus(focus);
+            if (targeted) {
+                hovered = pos.immutable();
+            } else if (pos.equals(hovered)) {
+                hovered = null;
+            }
         }
         TrophyData data = trophy.data();
         if (data.effects().isEmpty() || minecraft.player == null || minecraft.isPaused()) {

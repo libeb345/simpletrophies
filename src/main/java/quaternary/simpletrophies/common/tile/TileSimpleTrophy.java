@@ -1,7 +1,6 @@
 package quaternary.simpletrophies.common.tile;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -13,16 +12,14 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import quaternary.simpletrophies.SimpleTrophies;
 import quaternary.simpletrophies.common.block.BlockSimpleTrophy;
-import quaternary.simpletrophies.common.etc.FxSpec;
 import quaternary.simpletrophies.common.etc.TrophyData;
 import quaternary.simpletrophies.common.etc.TrophyEffectType;
 import quaternary.simpletrophies.common.etc.TrophyHelpers;
-import quaternary.simpletrophies.common.etc.TrophyVariant;
 
 /**
  * Stores the trophy payload and keeps the block state's base style in sync.
  * Mirrors the 1.12.2 tile entity, minus the loose NBT keys: the payload lives in
- * one data component and is written out field by field.
+ * one compound tag and is written out field by field.
  */
 public class TileSimpleTrophy extends BlockEntity {
 
@@ -95,31 +92,16 @@ public class TileSimpleTrophy extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        tag.putString("TrophyName", data.name());
-        tag.putString("TrophyDescription", data.description());
-        tag.putString("TrophyEffects", FxSpec.toDsl(data.effects()));
-        tag.put("TrophyItem", data.display().saveOptional(registries));
-        tag.putInt("TrophyColor", data.color());
-        tag.putString("TrophyVariant", data.variant().getSerializedName());
-        tag.putLong("TrophyEarnedAt", data.earnedAt());
-        tag.putBoolean("TrophyShowsTooltip", data.showsTooltip());
+    protected void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
+        data.save(tag);
         tag.putLong("TrophyPlacedAt", placedAt);
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-        data = new TrophyData(
-                tag.getString("TrophyName"),
-                tag.getString("TrophyDescription"),
-                FxSpec.parse(tag.getString("TrophyEffects")),
-                ItemStack.parseOptional(registries, tag.getCompound("TrophyItem")),
-                tag.contains("TrophyColor") ? tag.getInt("TrophyColor") : 0xFFFFFF,
-                TrophyVariant.fromString(tag.getString("TrophyVariant")),
-                tag.getLong("TrophyEarnedAt"),
-                !tag.contains("TrophyShowsTooltip") || tag.getBoolean("TrophyShowsTooltip"));
+    public void load(CompoundTag tag) {
+        super.load(tag);
+        data = TrophyData.load(tag);
         placedAt = tag.getLong("TrophyPlacedAt");
         if (level != null && level.isClientSide) {
             level.setBlocksDirty(worldPosition, getBlockState(), getBlockState());
@@ -127,8 +109,8 @@ public class TileSimpleTrophy extends BlockEntity {
     }
 
     @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        return saveWithoutMetadata(registries);
+    public CompoundTag getUpdateTag() {
+        return saveWithoutMetadata();
     }
 
     @Override

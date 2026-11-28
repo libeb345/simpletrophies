@@ -6,11 +6,16 @@ import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 import quaternary.simpletrophies.common.etc.TrophyData;
 
@@ -20,9 +25,31 @@ public final class TrophyFx {
     private TrophyFx() {
     }
 
+    /**
+     * Whether the crosshair is on this trophy. Hitting the block counts, and so does
+     * a crosshair that passes through the item floating above it: the pedestal is
+     * only six pixels tall, so a player looking at the trophy at eye height aims at
+     * the item and never at the block under it, and a label that only appeared for
+     * the pedestal would almost never show.
+     */
     public static boolean isTargeted(BlockPos pos) {
         HitResult hit = Minecraft.getInstance().hitResult;
-        return hit instanceof BlockHitResult blockHit && blockHit.getBlockPos().equals(pos);
+        if (hit instanceof BlockHitResult blockHit && blockHit.getBlockPos().equals(pos)) {
+            return true;
+        }
+        Entity camera = Minecraft.getInstance().getCameraEntity();
+        if (camera == null) {
+            return false;
+        }
+        Vec3 eye = camera.getEyePosition();
+        Vec3 look = camera.getViewVector(1.0F);
+        Vec3 center = new Vec3(pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5);
+        double along = center.subtract(eye).dot(look);
+        if (along <= 0.0 || along > 6.0) {
+            return false;
+        }
+        Vec3 closest = eye.add(look.scale(along));
+        return closest.distanceTo(center) < 0.55;
     }
 
     public static Vector3f color(int rgb) {
@@ -69,7 +96,7 @@ public final class TrophyFx {
             }
             case SILVER -> {
                 if (random.nextFloat() < 0.003F) {
-                    level.addParticle(ParticleTypes.WHITE_SMOKE, px, py, pz, 0.0, 0.005, 0.0);
+                    level.addParticle(ParticleTypes.WHITE_ASH, px, py, pz, 0.0, 0.005, 0.0);
                 }
                 if (random.nextFloat() < 0.002F) {
                     level.addParticle(ParticleTypes.FIREWORK, px, py, pz, 0.0, 0.0, 0.0);
@@ -84,6 +111,20 @@ public final class TrophyFx {
                 }
             }
         }
+    }
+
+    /**
+     * A copy of {@code stack} that carries the enchantment glint. 1.20.1 has no
+     * glint override flag, so an empty enchantment entry is enough: the stack then
+     * reports itself as enchanted (which is all the glint checks) without any
+     * enchantment applying to it.
+     */
+    public static ItemStack glinted(ItemStack stack) {
+        ItemStack copy = stack.copy();
+        ListTag enchantments = new ListTag();
+        enchantments.add(new CompoundTag());
+        copy.getOrCreateTag().put("Enchantments", enchantments);
+        return copy;
     }
 
     /** Resolves {@code particle=minecraft:end_rod} style overrides, falling back to the built-in choice. */

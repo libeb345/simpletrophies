@@ -1,15 +1,13 @@
 package quaternary.simpletrophies;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
-import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
-import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
-import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
+import net.minecraftforge.client.event.RegisterColorHandlersEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 import quaternary.simpletrophies.client.ClientTrophyFx;
 import quaternary.simpletrophies.client.render.RenderItemStackSimpleTrophy;
 import quaternary.simpletrophies.client.render.RenderTileSimpleTrophy;
@@ -19,10 +17,8 @@ import quaternary.simpletrophies.common.etc.TrophyFxHook;
 import quaternary.simpletrophies.common.etc.TrophyHelpers;
 import quaternary.simpletrophies.common.tile.TileSimpleTrophy;
 
-import net.minecraft.network.chat.Component;
-
 /** Client wiring: pedestal renderer, in-inventory renderer and the block tint hook. */
-@EventBusSubscriber(modid = SimpleTrophies.MODID, value = Dist.CLIENT)
+@Mod.EventBusSubscriber(modid = SimpleTrophies.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class SimpleTrophiesClient {
 
     static {
@@ -37,16 +33,6 @@ public final class SimpleTrophiesClient {
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(SimpleTrophies.TROPHY_TILE.get(), RenderTileSimpleTrophy::new);
-    }
-
-    @SubscribeEvent
-    public static void registerClientExtensions(RegisterClientExtensionsEvent event) {
-        event.registerItem(new IClientItemExtensions() {
-            @Override
-            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
-                return RenderItemStackSimpleTrophy.get();
-            }
-        }, SimpleTrophies.TROPHY_ITEM.get());
     }
 
     /** The renderer needs the definitions too, and the client has the same files. */
@@ -65,6 +51,11 @@ public final class SimpleTrophiesClient {
             }
             return 0xFFFFFF;
         }, SimpleTrophies.TROPHY.get());
+    }
+
+    /** The in-inventory renderer, handed to the item through {@code IClientItemExtensions}. */
+    public static RenderItemStackSimpleTrophy itemRenderer() {
+        return RenderItemStackSimpleTrophy.get();
     }
 
     /** Creative copy shortcut: put a ready-to-paste give command on the clipboard. */

@@ -1,12 +1,12 @@
 package quaternary.simpletrophies.common.etc;
 
 import com.mojang.serialization.Codec;
-import io.netty.buffer.ByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.util.StringRepresentable;
 
-/** The three pedestal designs, in the original mod's order and names. */
+/**
+ * The pedestal designs: the original mod's three, in its order and names, followed by the two
+ * this port adds.
+ */
 public enum TrophyVariant implements StringRepresentable {
 
     CLASSIC("classic", "quaternary"),
@@ -16,8 +16,6 @@ public enum TrophyVariant implements StringRepresentable {
     OBSIDIAN("obsidian", "0x00FF00");
 
     public static final Codec<TrophyVariant> CODEC = StringRepresentable.fromEnum(TrophyVariant::values);
-    public static final StreamCodec<ByteBuf, TrophyVariant> STREAM_CODEC =
-            ByteBufCodecs.STRING_UTF8.map(TrophyVariant::fromString, TrophyVariant::getSerializedName);
 
     private final String name;
     public final String author;

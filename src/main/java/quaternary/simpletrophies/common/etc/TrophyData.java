@@ -1,10 +1,6 @@
 package quaternary.simpletrophies.common.etc;
 
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import quaternary.simpletrophies.SimpleTrophies;
@@ -14,7 +10,7 @@ import java.util.Optional;
 
 /**
  * The payload of one trophy. In 1.12.2 this lived as loose NBT keys on the item
- * and tile entity; it is a single data component here, so trophies survive
+ * and tile entity; it is one compound tag here, so a trophy travels through
  * chests, quest rewards and copy/paste without any per-tick tag patching.
  *
  * <p>{@code name} and {@code description} are treated as translation keys first;
@@ -24,46 +20,11 @@ import java.util.Optional;
 public record TrophyData(String name, String description, List<FxSpec> effects, ItemStack display, int color,
                          TrophyVariant variant, long earnedAt, boolean showsTooltip) {
 
+    /** Tag key the payload lives under on an item stack. */
+    public static final String TAG = "Trophy";
+
     public static final TrophyData BLANK =
             new TrophyData("", "", List.of(), ItemStack.EMPTY, 0xFFFFFF, TrophyVariant.CLASSIC, 0L, true);
-
-    public static final Codec<TrophyData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            Codec.STRING.optionalFieldOf("name", "").forGetter(TrophyData::name),
-            Codec.STRING.optionalFieldOf("description", "").forGetter(TrophyData::description),
-            FxSpec.LIST_CODEC.optionalFieldOf("effects", List.of()).forGetter(TrophyData::effects),
-            ItemStack.OPTIONAL_CODEC.optionalFieldOf("display", ItemStack.EMPTY).forGetter(TrophyData::display),
-            Codec.INT.optionalFieldOf("color", 0xFFFFFF).forGetter(TrophyData::color),
-            TrophyVariant.CODEC.optionalFieldOf("variant", TrophyVariant.CLASSIC).forGetter(TrophyData::variant),
-            Codec.LONG.optionalFieldOf("earned_at", 0L).forGetter(TrophyData::earnedAt),
-            Codec.BOOL.optionalFieldOf("shows_tooltip", true).forGetter(TrophyData::showsTooltip)
-    ).apply(instance, TrophyData::new));
-
-    public static final StreamCodec<RegistryFriendlyByteBuf, TrophyData> STREAM_CODEC = new StreamCodec<>() {
-        @Override
-        public TrophyData decode(RegistryFriendlyByteBuf buf) {
-            return new TrophyData(
-                    ByteBufCodecs.STRING_UTF8.decode(buf),
-                    ByteBufCodecs.STRING_UTF8.decode(buf),
-                    FxSpec.LIST_STREAM_CODEC.decode(buf),
-                    ItemStack.OPTIONAL_STREAM_CODEC.decode(buf),
-                    buf.readInt(),
-                    TrophyVariant.STREAM_CODEC.decode(buf),
-                    buf.readLong(),
-                    buf.readBoolean());
-        }
-
-        @Override
-        public void encode(RegistryFriendlyByteBuf buf, TrophyData data) {
-            ByteBufCodecs.STRING_UTF8.encode(buf, data.name());
-            ByteBufCodecs.STRING_UTF8.encode(buf, data.description());
-            FxSpec.LIST_STREAM_CODEC.encode(buf, data.effects());
-            ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, data.display());
-            buf.writeInt(data.color());
-            TrophyVariant.STREAM_CODEC.encode(buf, data.variant());
-            buf.writeLong(data.earnedAt());
-            buf.writeBoolean(data.showsTooltip());
-        }
-    };
 
     public TrophyData withName(String newName) {
         return new TrophyData(newName, description, effects, display, color, variant, earnedAt, showsTooltip);
@@ -101,9 +62,50 @@ public record TrophyData(String name, String description, List<FxSpec> effects, 
         return Optional.empty();
     }
 
+    /** Writes the payload into {@code tag}; the block entity and the item stack share this format. */
+    public void save(CompoundTag tag) {
+        tag.putString("TrophyName", name);
+        tag.putString("TrophyDescription", description);
+        tag.putString("TrophyEffects", FxSpec.toDsl(effects));
+        if (!display.isEmpty()) {
+            tag.put("TrophyItem", display.save(new CompoundTag()));
+        }
+        tag.putInt("TrophyColor", color);
+        tag.putString("TrophyVariant", variant.getSerializedName());
+        tag.putLong("TrophyEarnedAt", earnedAt);
+        tag.putBoolean("TrophyShowsTooltip", showsTooltip);
+    }
+
+    /** Reads a payload written by {@link #save}; missing keys fall back to the blank trophy. */
+    public static TrophyData load(CompoundTag tag) {
+        ItemStack display = tag.contains("TrophyItem", 10)
+                ? ItemStack.of(tag.getCompound("TrophyItem"))
+                : ItemStack.EMPTY;
+        return new TrophyData(
+                tag.getString("TrophyName"),
+                tag.getString("TrophyDescription"),
+                FxSpec.parse(tag.getString("TrophyEffects")),
+                display,
+                tag.contains("TrophyColor") ? tag.getInt("TrophyColor") : 0xFFFFFF,
+                TrophyVariant.fromString(tag.getString("TrophyVariant")),
+                tag.getLong("TrophyEarnedAt"),
+                !tag.contains("TrophyShowsTooltip") || tag.getBoolean("TrophyShowsTooltip"));
+    }
+
+    /** The payload on an item stack, or the blank trophy when it carries none. */
+    public static TrophyData of(ItemStack stack) {
+        CompoundTag tag = stack.getTagElement(TAG);
+        return tag == null ? BLANK : load(tag);
+    }
+
+    /** Stores the payload on an item stack. */
+    public void writeTo(ItemStack stack) {
+        save(stack.getOrCreateTagElement(TAG));
+    }
+
     public ItemStack createStack() {
         ItemStack stack = new ItemStack(SimpleTrophies.TROPHY_ITEM.get());
-        stack.set(SimpleTrophies.TROPHY_DATA.get(), this);
+        writeTo(stack);
         return stack;
     }
 }

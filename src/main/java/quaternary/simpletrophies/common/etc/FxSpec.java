@@ -1,11 +1,5 @@
 package quaternary.simpletrophies.common.etc;
 
-import com.mojang.datafixers.util.Either;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
-import io.netty.buffer.ByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import quaternary.simpletrophies.SimpleTrophies;
 
@@ -17,8 +11,8 @@ import java.util.Map;
 
 /**
  * One effect switched on for a trophy: which effect, plus the parameters that
- * shape it. Everything lives in the data component, so two trophies with the
- * same base can look completely different.
+ * shape it. The list is stored as the {@code name(k=v;k=v)} string on the trophy
+ * payload, so two trophies with the same base can look completely different.
  *
  * <p>In commands and in NBT this is written as {@code name(k=v;k=v)}, e.g.
  * {@code aura(r=0.6;n=5;c=#FFAA00)}. Effect names without a namespace belong to
@@ -26,47 +20,6 @@ import java.util.Map;
  * round trip through an older one.
  */
 public record FxSpec(ResourceLocation id, Map<String, String> params) {
-
-    public static final Codec<FxSpec> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            ResourceLocation.CODEC.fieldOf("id").forGetter(FxSpec::id),
-            Codec.unboundedMap(Codec.STRING, Codec.STRING)
-                    .optionalFieldOf("params", Map.of()).forGetter(FxSpec::params)
-    ).apply(instance, FxSpec::new));
-
-    /** Accepts the current list form and the bare comma separated string the 1.2.3 port wrote. */
-    public static final Codec<List<FxSpec>> LIST_CODEC = Codec.either(Codec.STRING, CODEC.listOf())
-            .xmap(both -> both.map(FxSpec::parse, list -> list), Either::right);
-
-    public static final StreamCodec<ByteBuf, List<FxSpec>> LIST_STREAM_CODEC = new StreamCodec<>() {
-        @Override
-        public List<FxSpec> decode(ByteBuf buf) {
-            int size = ByteBufCodecs.VAR_INT.decode(buf);
-            List<FxSpec> specs = new ArrayList<>(size);
-            for (int i = 0; i < size; i++) {
-                ResourceLocation id = ResourceLocation.STREAM_CODEC.decode(buf);
-                int count = ByteBufCodecs.VAR_INT.decode(buf);
-                Map<String, String> params = new LinkedHashMap<>();
-                for (int param = 0; param < count; param++) {
-                    params.put(ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf));
-                }
-                specs.add(new FxSpec(id, Map.copyOf(params)));
-            }
-            return List.copyOf(specs);
-        }
-
-        @Override
-        public void encode(ByteBuf buf, List<FxSpec> specs) {
-            ByteBufCodecs.VAR_INT.encode(buf, specs.size());
-            for (FxSpec spec : specs) {
-                ResourceLocation.STREAM_CODEC.encode(buf, spec.id());
-                ByteBufCodecs.VAR_INT.encode(buf, spec.params().size());
-                for (Map.Entry<String, String> param : spec.params().entrySet()) {
-                    ByteBufCodecs.STRING_UTF8.encode(buf, param.getKey());
-                    ByteBufCodecs.STRING_UTF8.encode(buf, param.getValue());
-                }
-            }
-        }
-    };
 
     public static FxSpec of(ResourceLocation id) {
         return new FxSpec(id, Map.of());
@@ -134,8 +87,10 @@ public record FxSpec(ResourceLocation id, Map<String, String> params) {
         String hex = value.startsWith("#") ? value.substring(1)
                 : value.startsWith("0x") ? value.substring(2) : value;
         try {
-            int parsed = Integer.parseInt(hex, 16);
-            return hex.length() == 8 ? parsed : (fallback & 0xFF000000) | (parsed & 0xFFFFFF);
+            // Parse as a long: "#FF00FFFF" does not fit an int, and Integer.parseInt
+            // would throw and silently drop the colour.
+            long parsed = Long.parseLong(hex, 16);
+            return hex.length() == 8 ? (int) parsed : (fallback & 0xFF000000) | ((int) parsed & 0xFFFFFF);
         } catch (NumberFormatException notAColour) {
             return fallback;
         }

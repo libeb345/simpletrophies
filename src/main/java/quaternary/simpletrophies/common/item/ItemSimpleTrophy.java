@@ -1,7 +1,7 @@
 package quaternary.simpletrophies.common.item;
 
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
@@ -13,6 +13,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraftforge.client.extensions.common.IClientItemExtensions;
+import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import quaternary.simpletrophies.SimpleTrophies;
 import quaternary.simpletrophies.SimpleTrophiesClient;
 import quaternary.simpletrophies.SimpleTrophiesConfig;
@@ -23,6 +25,7 @@ import quaternary.simpletrophies.common.etc.TrophyHelpers;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 public class ItemSimpleTrophy extends BlockItem {
 
@@ -36,6 +39,17 @@ public class ItemSimpleTrophy extends BlockItem {
         return data.name().isEmpty() ? super.getName(stack) : Component.translatable(data.name());
     }
 
+    /** The in-inventory renderer: 1.20.1 hands it to the item through this hook. */
+    @Override
+    public void initializeClient(Consumer<IClientItemExtensions> consumer) {
+        consumer.accept(new IClientItemExtensions() {
+            @Override
+            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                return SimpleTrophiesClient.itemRenderer();
+            }
+        });
+    }
+
     /**
      * Creative-only: an anvil rename is folded into the trophy's own name so it
      * renders without the italics vanilla gives custom-named items, exactly like
@@ -46,15 +60,20 @@ public class ItemSimpleTrophy extends BlockItem {
         if (level.isClientSide || !(entity instanceof Player player) || !player.isCreative()) {
             return;
         }
-        Component customName = stack.get(DataComponents.CUSTOM_NAME);
-        if (customName == null) {
+        if (!stack.hasCustomHoverName()) {
             return;
         }
-        String literal = customName.getString();
+        String literal = stack.getHoverName().getString();
         TrophyData data = TrophyHelpers.data(stack);
-        stack.set(SimpleTrophies.TROPHY_DATA.get(), data.withName("<CLEAR>".equals(literal) ? "" : literal));
-        stack.remove(DataComponents.CUSTOM_NAME);
-        stack.remove(DataComponents.REPAIR_COST);
+        data.withName("<CLEAR>".equals(literal) ? "" : literal).writeTo(stack);
+        stack.removeTagKey("RepairCost");
+        CompoundTag display = stack.getTagElement("display");
+        if (display != null) {
+            display.remove("Name");
+            if (display.isEmpty()) {
+                stack.removeTagKey("display");
+            }
+        }
     }
 
     /**
@@ -76,13 +95,12 @@ public class ItemSimpleTrophy extends BlockItem {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip,
-            TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, Level level, List<Component> tooltip, TooltipFlag flag) {
         TrophyData data = TrophyHelpers.data(stack);
         if (!data.display().isEmpty()) {
             tooltip.add(Component.translatable("simple_trophies.misc.tooltip.displaying",
                     Component.empty().append(data.display().getHoverName())
-                            .withStyle(data.display().getRarity().color())));
+                            .withStyle(data.display().getRarity().color)));
             if (flag.isAdvanced()) {
                 tooltip.add(TrophyHelpers.advancedItemLine(data.display()));
             }
@@ -90,7 +108,7 @@ public class ItemSimpleTrophy extends BlockItem {
                     && !(data.display().getItem() instanceof ItemSimpleTrophy)) {
                 try {
                     List<Component> displayedTooltip = new ArrayList<>();
-                    data.display().getItem().appendHoverText(data.display(), context, displayedTooltip, flag);
+                    data.display().getItem().appendHoverText(data.display(), level, displayedTooltip, flag);
                     displayedTooltip.forEach(line -> tooltip.add(Component.literal("   ").append(line)));
                 } catch (Exception ignored) {
                     SimpleTrophies.LOG.debug("Displayed item threw while building its tooltip", ignored);
@@ -120,6 +138,6 @@ public class ItemSimpleTrophy extends BlockItem {
             tooltip.add(Component.translatable("simple_trophies.misc.modelBy", data.variant().author)
                     .withStyle(ChatFormatting.DARK_GRAY));
         }
-        super.appendHoverText(stack, context, tooltip, flag);
+        super.appendHoverText(stack, level, tooltip, flag);
     }
 }

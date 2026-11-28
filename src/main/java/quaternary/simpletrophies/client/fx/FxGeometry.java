@@ -1,6 +1,12 @@
 package quaternary.simpletrophies.client.fx;
 
+import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.util.Mth;
 import org.joml.Matrix4f;
@@ -10,10 +16,8 @@ import org.joml.Matrix4f;
  *
  * <p>The glow is built out of triangles whose corner alphas fade to zero, which
  * is what lets it look soft without sampling a texture. Drawing goes through
- * {@link RenderType#dragonRays()}: it is the only vanilla type that is additive,
- * depth-write free and reachable through public API, and staying on public API
- * keeps the offline javac build working (the access transformers that make
- * {@code RenderType.create} usable only apply in a Gradle userdev environment).
+ * {@link #additive()}: a position-colour quad type with additive blending and no
+ * depth write.
  *
  * <p>Everything here is placed in the world, never rotated towards the camera: a
  * shaft built from camera-facing quads swings around as the player orbits, which
@@ -30,8 +34,32 @@ public final class FxGeometry {
     private FxGeometry() {
     }
 
+    /**
+     * Additive, depth-write free quads. 1.20.1 has no public additive render type
+     * that fits (its dragon-rays type arrived later), so this builds one from the
+     * vanilla position-colour shader plus an additive blend state, the same way
+     * vanilla assembles {@code RenderType.LIGHTNING}. {@code RenderType#create} is
+     * private and opened for this mod in {@code accesstransformer.cfg}.
+     */
+    private static final RenderType ADDITIVE = RenderType.create("simple_trophies_additive",
+            DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 1536, false, true,
+            RenderType.CompositeState.builder()
+                    .setShaderState(new RenderStateShard.ShaderStateShard(GameRenderer::getPositionColorShader))
+                    .setTransparencyState(new RenderStateShard.TransparencyStateShard(
+                            "simple_trophies_additive", () -> {
+                                RenderSystem.enableBlend();
+                                RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA,
+                                        GlStateManager.DestFactor.ONE, GlStateManager.SourceFactor.ONE,
+                                        GlStateManager.DestFactor.ZERO);
+                            }, () -> {
+                                RenderSystem.disableBlend();
+                                RenderSystem.defaultBlendFunc();
+                            }))
+                    .setWriteMaskState(new RenderStateShard.WriteMaskStateShard(true, false))
+                    .createCompositeState(false));
+
     public static RenderType additive() {
-        return RenderType.dragonRays();
+        return ADDITIVE;
     }
 
     /** One flat ring in the pose's local XY plane, split into {@code arcs} lit segments with gaps. */
@@ -113,8 +141,8 @@ public final class FxGeometry {
     private static void triangle(Matrix4f matrix, VertexConsumer vertex, float red, float green, float blue,
             float x0, float y0, float z0, float a0, float x1, float y1, float z1, float a1,
             float x2, float y2, float z2, float a2) {
-        vertex.addVertex(matrix, x0, y0, z0).setColor(red, green, blue, a0);
-        vertex.addVertex(matrix, x1, y1, z1).setColor(red, green, blue, a1);
-        vertex.addVertex(matrix, x2, y2, z2).setColor(red, green, blue, a2);
+        vertex.vertex(matrix, x0, y0, z0).color(red, green, blue, a0).endVertex();
+        vertex.vertex(matrix, x1, y1, z1).color(red, green, blue, a1).endVertex();
+        vertex.vertex(matrix, x2, y2, z2).color(red, green, blue, a2).endVertex();
     }
 }

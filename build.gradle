@@ -1,6 +1,6 @@
 plugins {
     id 'java-library'
-    id 'net.neoforged.moddev' version '2.0.148'
+    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
 }
 
 version = mod_version
@@ -10,46 +10,64 @@ base {
     archivesName = mod_id
 }
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
-
-repositories {
-    // maven.neoforged.net is unreachable from mainland China; the Nanjing University
-    // mirror carries the whole NeoForged maven (neoforge, neoform, mergetool, ...).
-    maven {
-        url = 'https://mirror.nju.edu.cn/bmclapi/'
-        content {
-            includeGroupByRegex 'net\\.neoforged(\\..*)?'
-        }
-    }
-    mavenCentral()
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(17)
 }
 
-neoForge {
-    version = project.neo_version
+minecraft {
+    mappings channel: 'official', version: minecraft_version
+    accessTransformer = file('src/main/resources/META-INF/accesstransformer.cfg')
+    copyIdeResources = true
 
     runs {
         client {
-            client()
+            workingDirectory project.file('run')
+            mods {
+                "${mod_id}" {
+                    source sourceSets.main
+                }
+            }
         }
         server {
-            server()
-            programArgument '--nogui'
+            workingDirectory project.file('run/server')
+            args '--nogui'
+            mods {
+                "${mod_id}" {
+                    source sourceSets.main
+                }
+            }
         }
     }
+}
 
-    mods {
-        "${mod_id}" {
-            sourceSet(sourceSets.main)
-        }
-    }
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
 }
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+    // 1.20.1 运行在 Java 17 上：用 JDK 21 编译，但类文件锁到 17。
+    options.release = 17
 }
 
 processResources {
-    // The mods.toml is hand written (no ${...} templating), so Gradle and the
-    // offline javac build produce the same jar.
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+jar {
+    manifest {
+        attributes([
+                'FMLAT'                   : 'META-INF/accesstransformer.cfg',
+                'Specification-Title'     : mod_id,
+                'Specification-Vendor'    : mod_group_id,
+                'Specification-Version'   : '1',
+                'Implementation-Title'    : project.name,
+                'Implementation-Version'  : project.jar.archiveVersion,
+                'Implementation-Vendor'   : mod_group_id
+        ])
+    }
 }
