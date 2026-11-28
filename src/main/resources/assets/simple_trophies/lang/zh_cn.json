@@ -7,5 +7,6 @@
   "simple_trophies.misc.modelBy": "奖杯模型设计：%s",
   "simple_trophies.misc.earnedAt": "获得于 %s",
   "simple_trophies.misc.given": "已发放 %s 个奖杯",
-  "simple_trophies.misc.badColor": "颜色要写成 #RRGGBB"
+  "simple_trophies.misc.badColor": "颜色要写成 #RRGGBB",
+  "simple_trophies.misc.badPreset": "没有名叫「%s」的奖杯预设。已加载的预设：%s"
 }

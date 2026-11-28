@@ -1,18 +1,33 @@
 {
   "variants": {
-    "trophy_variant=classic": {
+    "trophy_variant=classic,lit=false": {
       "model": "simple_trophies:block/trophy/quat/classic"
     },
-    "trophy_variant=neon": {
+    "trophy_variant=classic,lit=true": {
+      "model": "simple_trophies:block/trophy/quat/classic"
+    },
+    "trophy_variant=neon,lit=false": {
       "model": "simple_trophies:block/trophy/0x00ff00/neon"
     },
-    "trophy_variant=gold": {
+    "trophy_variant=neon,lit=true": {
+      "model": "simple_trophies:block/trophy/0x00ff00/neon"
+    },
+    "trophy_variant=gold,lit=false": {
       "model": "simple_trophies:block/trophy/0x00ff00/gold"
     },
-    "trophy_variant=silver": {
+    "trophy_variant=gold,lit=true": {
+      "model": "simple_trophies:block/trophy/0x00ff00/gold"
+    },
+    "trophy_variant=silver,lit=false": {
       "model": "simple_trophies:block/trophy/0x00ff00/silver"
     },
-    "trophy_variant=obsidian": {
+    "trophy_variant=silver,lit=true": {
+      "model": "simple_trophies:block/trophy/0x00ff00/silver"
+    },
+    "trophy_variant=obsidian,lit=false": {
+      "model": "simple_trophies:block/trophy/0x00ff00/obsidian"
+    },
+    "trophy_variant=obsidian,lit=true": {
       "model": "simple_trophies:block/trophy/0x00ff00/obsidian"
     }
   }

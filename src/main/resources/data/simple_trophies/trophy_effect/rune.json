@@ -1,0 +1,45 @@
+{
+  "particles": [
+    {
+      "particle": "minecraft:end_rod",
+      "shape": "column",
+      "count": 1,
+      "radius": 0.12,
+      "height": 1.3,
+      "speed": 0.8,
+      "interval": 5
+    }
+  ],
+  "glow": [
+    {
+      "shape": "ring",
+      "radius": 0.44,
+      "thickness": 0.055,
+      "y": 0.379,
+      "alpha": 0.75,
+      "spin": 8,
+      "segments": 64,
+      "arcs": 3
+    },
+    {
+      "shape": "ring",
+      "radius": 0.27,
+      "thickness": 0.03,
+      "y": 0.3795,
+      "alpha": 0.5,
+      "spin": -12,
+      "segments": 56,
+      "arcs": 2
+    },
+    {
+      "shape": "ring",
+      "radius": 0.5,
+      "thickness": 0.14,
+      "y": 0.95,
+      "alpha": 0.3,
+      "spin": 6,
+      "billboard": true,
+      "segments": 48
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "variant": "classic",
+  "color": "#C8823F",
+  "effects": [
+    "aura(n=2;a=0.6)"
+  ]
+}

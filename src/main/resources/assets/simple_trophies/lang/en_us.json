@@ -7,5 +7,6 @@
   "simple_trophies.misc.modelBy": "Trophy model by %s",
   "simple_trophies.misc.earnedAt": "Earned at %s",
   "simple_trophies.misc.given": "Gave %s trophy/trophies",
-  "simple_trophies.misc.badColor": "Colour must be written as #RRGGBB"
+  "simple_trophies.misc.badColor": "Colour must be written as #RRGGBB",
+  "simple_trophies.misc.badPreset": "No trophy preset named \"%s\". Loaded presets: %s"
 }

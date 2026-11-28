@@ -17,6 +17,7 @@ import quaternary.simpletrophies.SimpleTrophies;
 import quaternary.simpletrophies.SimpleTrophiesClient;
 import quaternary.simpletrophies.SimpleTrophiesConfig;
 import quaternary.simpletrophies.common.etc.DateHelpers;
+import quaternary.simpletrophies.common.etc.FxSpec;
 import quaternary.simpletrophies.common.etc.TrophyData;
 import quaternary.simpletrophies.common.etc.TrophyHelpers;
 
@@ -96,9 +97,20 @@ public class ItemSimpleTrophy extends BlockItem {
                 }
             }
         }
+        if (!data.description().isEmpty()) {
+            for (String line : data.description().split("\n")) {
+                if (!line.isEmpty()) {
+                    tooltip.add(Component.translatable(line).withStyle(ChatFormatting.GRAY));
+                }
+            }
+        }
         if (flag.isAdvanced()) {
             tooltip.add(Component.literal("   " + Component.translatable("simple_trophies.misc.modelName",
                     data.variant().getSerializedName()).getString()).withStyle(ChatFormatting.DARK_GRAY));
+        }
+        if (flag.isAdvanced() && !data.effects().isEmpty()) {
+            tooltip.add(Component.literal("   特效 / effects: " + FxSpec.toDsl(data.effects()))
+                    .withStyle(ChatFormatting.DARK_GRAY));
         }
         if (SimpleTrophiesConfig.showEarnedAt() && data.earnedAt() != 0L) {
             tooltip.add(Component.translatable("simple_trophies.misc.earnedAt",

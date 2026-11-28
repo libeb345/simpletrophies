@@ -7,7 +7,7 @@ issueTrackerURL="https://github.com/quat1024/simpletrophies/issues"
 modId="simple_trophies"
 version="1.2.3"
 displayName="Simple Trophies"
-authors="quaternary"
+authors="quaternary, libeb345"
 credits="Neon and gold pedestal models by 0x00FF00"
 description='''
 Trophies that display a rotating item, with a custom name, colour and base.

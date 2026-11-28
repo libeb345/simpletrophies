@@ -34,8 +34,14 @@ public final class TrophyHelpers {
                 .getKey(data.display().getItem()).toString());
         command.append(' ').append(data.variant().getSerializedName());
         command.append(String.format(" #%06X", data.color()));
+        if (!data.effects().isEmpty()) {
+            command.append(" @").append(FxSpec.toDsl(data.effects()));
+        }
         if (!data.name().isEmpty()) {
             command.append(' ').append(data.name());
+        }
+        if (!data.description().isEmpty()) {
+            command.append(" | ").append(data.description());
         }
         return command.toString();
     }

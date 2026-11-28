@@ -6,12 +6,16 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
+import quaternary.simpletrophies.client.ClientTrophyFx;
 import quaternary.simpletrophies.client.render.RenderItemStackSimpleTrophy;
 import quaternary.simpletrophies.client.render.RenderTileSimpleTrophy;
 import quaternary.simpletrophies.common.etc.TrophyData;
+import quaternary.simpletrophies.common.etc.TrophyDataReload;
+import quaternary.simpletrophies.common.etc.TrophyFxHook;
 import quaternary.simpletrophies.common.etc.TrophyHelpers;
 import quaternary.simpletrophies.common.tile.TileSimpleTrophy;
 
@@ -20,6 +24,12 @@ import net.minecraft.network.chat.Component;
 /** Client wiring: pedestal renderer, in-inventory renderer and the block tint hook. */
 @EventBusSubscriber(modid = SimpleTrophies.MODID, value = Dist.CLIENT)
 public final class SimpleTrophiesClient {
+
+    static {
+        // The block owns the block entity ticker and has no client classes of its
+        // own; this is where the client half gets attached to it.
+        TrophyFxHook.setTicker(ClientTrophyFx::tick);
+    }
 
     private SimpleTrophiesClient() {
     }
@@ -37,6 +47,13 @@ public final class SimpleTrophiesClient {
                 return RenderItemStackSimpleTrophy.get();
             }
         }, SimpleTrophies.TROPHY_ITEM.get());
+    }
+
+    /** The renderer needs the definitions too, and the client has the same files. */
+    @SubscribeEvent
+    public static void registerClientReloadListeners(RegisterClientReloadListenersEvent event) {
+        event.registerReloadListener(TrophyDataReload.effects());
+        event.registerReloadListener(TrophyDataReload.presets());
     }
 
     @SubscribeEvent

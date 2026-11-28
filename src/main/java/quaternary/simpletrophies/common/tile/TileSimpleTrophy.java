@@ -13,7 +13,9 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import quaternary.simpletrophies.SimpleTrophies;
 import quaternary.simpletrophies.common.block.BlockSimpleTrophy;
+import quaternary.simpletrophies.common.etc.FxSpec;
 import quaternary.simpletrophies.common.etc.TrophyData;
+import quaternary.simpletrophies.common.etc.TrophyEffectType;
 import quaternary.simpletrophies.common.etc.TrophyHelpers;
 import quaternary.simpletrophies.common.etc.TrophyVariant;
 
@@ -25,6 +27,10 @@ import quaternary.simpletrophies.common.etc.TrophyVariant;
 public class TileSimpleTrophy extends BlockEntity {
 
     private TrophyData data = TrophyData.BLANK;
+    /** Game time this trophy was placed at, synced so the client can play the reveal animation. */
+    private long placedAt;
+    /** Client only: how squarely the crosshair is on this trophy, lerped a quarter per tick. */
+    private float focus;
 
     public TileSimpleTrophy(BlockPos pos, BlockState state) {
         super(SimpleTrophies.TROPHY_TILE.get(), pos, state);
@@ -32,6 +38,23 @@ public class TileSimpleTrophy extends BlockEntity {
 
     public TrophyData data() {
         return data;
+    }
+
+    public long placedAt() {
+        return placedAt;
+    }
+
+    public void markPlaced(long gameTime) {
+        placedAt = gameTime;
+        setChanged();
+    }
+
+    public float focus() {
+        return focus;
+    }
+
+    public void setFocus(float newFocus) {
+        focus = newFocus;
     }
 
     public void setData(TrophyData newData) {
@@ -48,10 +71,17 @@ public class TileSimpleTrophy extends BlockEntity {
             return;
         }
         BlockState state = getBlockState();
+        BlockState updated = state;
         if (state.hasProperty(BlockSimpleTrophy.VARIANT)
                 && state.getValue(BlockSimpleTrophy.VARIANT) != newData.variant()) {
-            level.setBlock(worldPosition, state.setValue(BlockSimpleTrophy.VARIANT, newData.variant()),
-                    Block.UPDATE_ALL);
+            updated = updated.setValue(BlockSimpleTrophy.VARIANT, newData.variant());
+        }
+        boolean lit = TrophyEffectType.isLit(newData);
+        if (state.hasProperty(BlockSimpleTrophy.LIT) && state.getValue(BlockSimpleTrophy.LIT) != lit) {
+            updated = updated.setValue(BlockSimpleTrophy.LIT, lit);
+        }
+        if (updated != state) {
+            level.setBlock(worldPosition, updated, Block.UPDATE_ALL);
         }
         level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL);
     }
@@ -68,11 +98,14 @@ public class TileSimpleTrophy extends BlockEntity {
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putString("TrophyName", data.name());
+        tag.putString("TrophyDescription", data.description());
+        tag.putString("TrophyEffects", FxSpec.toDsl(data.effects()));
         tag.put("TrophyItem", data.display().saveOptional(registries));
         tag.putInt("TrophyColor", data.color());
         tag.putString("TrophyVariant", data.variant().getSerializedName());
         tag.putLong("TrophyEarnedAt", data.earnedAt());
         tag.putBoolean("TrophyShowsTooltip", data.showsTooltip());
+        tag.putLong("TrophyPlacedAt", placedAt);
     }
 
     @Override
@@ -80,11 +113,14 @@ public class TileSimpleTrophy extends BlockEntity {
         super.loadAdditional(tag, registries);
         data = new TrophyData(
                 tag.getString("TrophyName"),
+                tag.getString("TrophyDescription"),
+                FxSpec.parse(tag.getString("TrophyEffects")),
                 ItemStack.parseOptional(registries, tag.getCompound("TrophyItem")),
                 tag.contains("TrophyColor") ? tag.getInt("TrophyColor") : 0xFFFFFF,
                 TrophyVariant.fromString(tag.getString("TrophyVariant")),
                 tag.getLong("TrophyEarnedAt"),
                 !tag.contains("TrophyShowsTooltip") || tag.getBoolean("TrophyShowsTooltip"));
+        placedAt = tag.getLong("TrophyPlacedAt");
         if (level != null && level.isClientSide) {
             level.setBlocksDirty(worldPosition, getBlockState(), getBlockState());
         }
